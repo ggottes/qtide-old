@@ -37,6 +37,16 @@
   .muted { color: #9fb4b2; font-size: 13px; }
   .err { color: #ff9b9b; font-size: 14px; }
   .ok { color: #7fe8d8; font-size: 13px; }
+  .warn {
+    margin-top: 22px; padding: 14px 16px; border-radius: 12px; font-size: 13px; line-height: 1.5;
+    background: rgba(255,193,94,.1); border: 1px solid rgba(255,193,94,.35); color: #f3dcae;
+  }
+  .warn strong { display: block; color: #ffd58a; margin-bottom: 6px; }
+  .warn p { margin: 6px 0 0; }
+  .warn code {
+    display: inline-block; word-break: break-all; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #eef6f5; background: rgba(0,0,0,.3); border-radius: 6px; padding: 2px 6px;
+  }
   .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
     border: 2px solid rgba(0,214,190,.25); border-top-color: #00d6be; animation: spin .8s linear infinite;
     vertical-align: -2px; margin-right: 8px; }
@@ -54,6 +64,14 @@
     <a class="button" id="qobuz-login" href="https://www.qobuz.com/">Continue to Qobuz</a>
     <p class="err" id="local-note" hidden>This page has to be opened over https for Qobuz to send
       you back. Use https://ggottes.github.io/qtide/qobuz.html on your phone.</p>
+    <div class="warn">
+      <strong>Does Qobuz say it needs a display at least 1024 pixels wide?</strong>
+      <p>Some phones' in-app browsers can't load Qobuz's login page. Open this page in your phone's
+        own browser (Chrome, Safari…) instead:</p>
+      <p><code>https://ggottes.github.io/qtide/qobuz.html</code></p>
+      <p>Log in there, copy the token it shows, then paste it into Mochy → Qtide Qobuz →
+        <em>Qobuz user token</em>.</p>
+    </div>
     <p class="muted" style="margin-top:18px">The login happens on qobuz.com; this page never sees
       your password.</p>
   </section>
@@ -77,10 +95,8 @@
     <textarea id="token" rows="5" readonly spellcheck="false"></textarea>
     <button id="copy">Copy token</button>
     <p class="ok" id="copied" hidden>Copied to the clipboard.</p>
-    <button class="secondary" id="send">Send this token to Mochy</button>
-    <p class="muted" id="sent" hidden>Sent. Mochy checks the token and closes this sheet when Qobuz
-      accepts it.</p>
-    <p class="muted" style="margin-top:14px">Or copy it into Qtide Qobuz → Qobuz user token.</p>
+    <p class="muted" style="margin-top:16px">Paste it into Mochy → Qtide Qobuz → <em>Qobuz user
+      token</em>. Treat it like a password: it plays on your account.</p>
   </section>
 </main>
 <script>
@@ -144,17 +160,6 @@ async function finish(code) {
   }
 }
 
-// Mochy's sign-in browser reports the authorization header of requests its pages make to the
-// module. A request to this page's own address is one Mochy's header hook lets through.
-function sendToMochy() {
-  const token = $('token').value;
-  if (!token) return;
-  fetch(location.pathname + '?hand-over', {
-    headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
-  }).catch(() => {});
-  $('sent').hidden = false;
-}
-
 $('copy').addEventListener('click', async () => {
   const box = $('token');
   try {
@@ -170,7 +175,6 @@ $('copy').addEventListener('click', async () => {
 });
 
 $('token').addEventListener('focus', () => $('token').select());
-$('send').addEventListener('click', sendToMochy);
 
 const code = new URLSearchParams(location.search).get('code_autorisation');
 const loginUrl = oauthUrl();
