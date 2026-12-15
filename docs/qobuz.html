@@ -21,20 +21,22 @@
   .step { display: none; }
   .step.on { display: block; }
   label { display: block; font-size: 13px; color: #9fb4b2; margin: 14px 0 6px; }
-  input {
+  textarea {
     width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(255,255,255,.16);
-    background: #0d1418; color: #eef6f5; font: 15px/1.4 inherit; padding: 13px 14px;
+    background: #0d1418; color: #eef6f5; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 13px 14px; resize: none; word-break: break-all;
   }
-  input:focus { outline: 2px solid rgba(0,214,190,.45); outline-offset: 1px; }
+  textarea:focus { outline: 2px solid rgba(0,214,190,.45); outline-offset: 1px; }
   button, a.button {
     display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none;
     border: 0; border-radius: 14px; padding: 15px 18px; font-size: 16px; font-weight: 600;
     background: #00d6be; color: #04100e; cursor: pointer; margin-top: 22px;
   }
-  button.secondary { background: rgba(255,255,255,.08); color: #eef6f5; }
-  button:disabled { opacity: .5; cursor: default; }
+  button.secondary, a.button.secondary { background: rgba(255,255,255,.08); color: #eef6f5; }
+  button:disabled, a.button.disabled { opacity: .5; cursor: default; pointer-events: none; }
   .muted { color: #9fb4b2; font-size: 13px; }
   .err { color: #ff9b9b; font-size: 14px; }
+  .ok { color: #7fe8d8; font-size: 13px; }
   .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
     border: 2px solid rgba(0,214,190,.25); border-top-color: #00d6be; animation: spin .8s linear infinite;
     vertical-align: -2px; margin-right: 8px; }
@@ -45,30 +47,40 @@
 <main>
   <div class="brand"><img alt="Qtide" src="https://cdn.jsdelivr.net/gh/ggottes/qtide@main/assets/banner/banner.png"></div>
 
-  <section id="step-form" class="step on">
+  <section id="step-start" class="step">
     <h1>Sign in to Qobuz</h1>
-    <p class="lede">Your Qobuz account plays in Mochy through Qtide. The email and password below go
-      to the module, which asks Qobuz for a token; the password is not kept anywhere.</p>
-    <form id="form" autocomplete="on">
-      <label for="email">Email</label>
-      <input id="email" type="email" inputmode="email" autocomplete="username"
-             autocapitalize="none" spellcheck="false" placeholder="you@example.com" required>
-      <label for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password" required>
-      <button type="submit" id="go">Sign in</button>
-    </form>
-    <p class="err" id="form-err" hidden></p>
-    <p class="muted" style="margin-top:18px">Qobuz's own login call is what the module makes, so a
-      password changed on qobuz.com works here at once. No email is sent from this page.</p>
+    <p class="lede">Log in on Qobuz's own page. When Qobuz sends you back here, the account token
+      appears on this page so you can copy it.</p>
+    <a class="button" id="qobuz-login" href="https://www.qobuz.com/">Continue to Qobuz</a>
+    <p class="err" id="local-note" hidden>This page has to be opened over https for Qobuz to send
+      you back. Use https://ggottes.github.io/qtide/qobuz.html on your phone.</p>
+    <p class="muted" style="margin-top:18px">The login happens on qobuz.com; this page never sees
+      your password.</p>
   </section>
 
   <section id="step-wait" class="step">
-    <h1>Signing you in</h1>
-    <p class="lede" id="wait"><span class="spinner"></span>Mochy is taking it from here — the sheet
-      closes by itself once Qobuz answers.</p>
-    <p class="muted" id="slow" hidden>The first sign-in reads Qobuz's web player for its app id, which
-      can take a few seconds. Give it a moment.</p>
-    <p style="margin:18px 0 0"><button class="secondary" id="back">Back</button></p>
+    <h1>Finishing sign-in</h1>
+    <p class="lede"><span class="spinner"></span>Qobuz sent you back — asking it for the account
+      token now.</p>
+  </section>
+
+  <section id="step-error" class="step">
+    <h1>Qobuz didn't send a token</h1>
+    <p class="err" id="error-text"></p>
+    <a class="button" id="retry" href="https://www.qobuz.com/">Try again</a>
+  </section>
+
+  <section id="step-token" class="step">
+    <h1>Your Qobuz token</h1>
+    <p class="lede" id="account"></p>
+    <label for="token">X-User-Auth-Token — copy this</label>
+    <textarea id="token" rows="5" readonly spellcheck="false"></textarea>
+    <button id="copy">Copy token</button>
+    <p class="ok" id="copied" hidden>Copied to the clipboard.</p>
+    <button class="secondary" id="send">Send this token to Mochy</button>
+    <p class="muted" id="sent" hidden>Sent. Mochy checks the token and closes this sheet when Qobuz
+      accepts it.</p>
+    <p class="muted" style="margin-top:14px">Or copy it into Qtide Qobuz → Qobuz user token.</p>
   </section>
 </main>
 <script>
@@ -77,59 +89,105 @@ function show(step) {
   for (const s of document.querySelectorAll('.step')) s.classList.toggle('on', s.id === step);
 }
 
-// base64 of the utf-8 bytes, so a password with an accent or an emoji survives
-function basic(email, password) {
-  const text = email + ':' + password;
-  let binary = '';
-  if (window.TextEncoder) {
-    for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
-  } else {
-    binary = unescape(encodeURIComponent(text));
-  }
-  return 'Basic ' + btoa(binary);
+// Qobuz's own web player id and the fixed private key its login page uses to swap the one-time
+// code for the account token. Nothing is read off play.qobuz.com.
+const APP_ID = '798273057';
+const PRIVATE_KEY = '6lz8C03UDIC7';
+const OAUTH = 'https://www.qobuz.com/signin/oauth';
+
+function oauthUrl() {
+  const back = location.origin + location.pathname;
+  return OAUTH + '?ext_app_id=' + APP_ID + '&redirect_url=' + encodeURIComponent(back);
 }
 
-// Mochy's sign-in browser reports the authorization header of requests its pages make. A data: url
-// is read inside the renderer and never hits a network, so the header reaches Mochy's hook and the
-// password stays on the phone; the blob: attempt is for webviews that refuse headers on data: urls.
-function handOver(header) {
-  const attempts = [
-    () => fetch('data:,qobuz-hand-over', {
-      method: 'GET', headers: { authorization: header }, cache: 'no-store',
-    }),
-    () => {
-      const url = URL.createObjectURL(new Blob(['qobuz-hand-over'], { type: 'text/plain' }));
-      return fetch(url, { headers: { authorization: header }, cache: 'no-store' })
-        .finally(() => setTimeout(() => URL.revokeObjectURL(url), 2000));
-    },
-  ];
-  attempts.forEach((attempt, index) => {
-    const run = () => attempt().catch(() => {});
-    setTimeout(run, 60 + index * 500);
-  });
+// The code comes back in the url. Qobuz's oauth/callback answers any origin (with X-App-Id), so
+// the page can trade the code for the token itself — no server, no module call needed.
+async function exchange(code) {
+  const url = 'https://www.qobuz.com/api.json/0.2/oauth/callback?code=' +
+    encodeURIComponent(code) + '&private_key=' + PRIVATE_KEY;
+  const res = await fetch(url, { headers: { 'X-App-Id': APP_ID }, cache: 'no-store' });
+  if (!res.ok) throw new Error('Qobuz answered ' + res.status + ' when asked for the token.');
+  const body = await res.json();
+  if (!body || !body.token) throw new Error('Qobuz answered without a token.');
+  return body.token;
 }
 
-$('form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const email = $('email').value.trim();
-  const password = $('password').value;
-  if (!email || !password) {
-    $('form-err').textContent = 'Fill in both fields.';
-    $('form-err').hidden = false;
-    return;
+// what user/get says about the account, just to confirm the token works
+async function accountLine(token) {
+  try {
+    const url = 'https://www.qobuz.com/api.json/0.2/user/get?app_id=' + APP_ID;
+    const res = await fetch(url, {
+      headers: { 'X-App-Id': APP_ID, 'X-User-Auth-Token': token }, cache: 'no-store',
+    });
+    if (!res.ok) return '';
+    const user = await res.json();
+    const sub = user.subscription || {};
+    const plan = sub.offer || sub.label || '';
+    return [user.display_name || user.login || user.email, plan].filter(Boolean).join(' · ');
+  } catch (e) {
+    return '';
   }
-  $('form-err').hidden = true;
-  handOver(basic(email, password));
-  // the password is not needed again; leaving it in the box only invites a stray copy
-  $('password').value = '';
+}
+
+async function finish(code) {
+  try {
+    const token = await exchange(code);
+    $('token').value = token;
+    const line = await accountLine(token);
+    $('account').textContent = line
+      ? 'Token for ' + line + '.'
+      : 'Token received. Keep it like a password: it plays on your account.';
+    show('step-token');
+  } catch (e) {
+    $('error-text').textContent = e && e.message ? e.message : 'Something went wrong.';
+    show('step-error');
+  }
+}
+
+// Mochy's sign-in browser reports the authorization header of requests its pages make to the
+// module. A request to this page's own address is one Mochy's header hook lets through.
+function sendToMochy() {
+  const token = $('token').value;
+  if (!token) return;
+  fetch(location.pathname + '?hand-over', {
+    headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
+  }).catch(() => {});
+  $('sent').hidden = false;
+}
+
+$('copy').addEventListener('click', async () => {
+  const box = $('token');
+  try {
+    await navigator.clipboard.writeText(box.value);
+  } catch (e) {
+    box.focus();
+    box.select();
+    try { document.execCommand('copy'); } catch (e2) {}
+  }
+  $('copied').hidden = false;
+  $('copy').textContent = 'Copied';
+  setTimeout(() => { $('copy').textContent = 'Copy token'; }, 2000);
+});
+
+$('token').addEventListener('focus', () => $('token').select());
+$('send').addEventListener('click', sendToMochy);
+
+const code = new URLSearchParams(location.search).get('code_autorisation');
+const loginUrl = oauthUrl();
+$('qobuz-login').href = loginUrl;
+$('retry').href = loginUrl;
+if (code) {
+  // drop the one-time code from the address bar so a reload doesn't spend it twice
+  history.replaceState(null, '', location.pathname);
   show('step-wait');
-  setTimeout(() => { $('slow').hidden = false; }, 7000);
-});
-
-$('back').addEventListener('click', () => {
-  $('slow').hidden = true;
-  show('step-form');
-});
+  finish(code);
+} else {
+  if (location.protocol !== 'https:') {
+    $('qobuz-login').classList.add('disabled');
+    $('local-note').hidden = false;
+  }
+  show('step-start');
+}
 </script>
 </body>
 </html>
