@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qtide Qobuz sign-in</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #07090b;
+    background-image: radial-gradient(130% 110% at 78% 30%, #12222a 0%, #07090b 72%);
+    font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef6f5; padding: 24px;
+    box-sizing: border-box;
+  }
+  main { width: 100%; max-width: 460px; }
+  .brand { text-align: center; margin-bottom: 28px; }
+  .brand img { width: 240px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.lede { margin: 0 0 22px; color: #9fb4b2; font-size: 14px; }
+  .step { display: none; }
+  .step.on { display: block; }
+  label { display: block; font-size: 13px; color: #9fb4b2; margin: 14px 0 6px; }
+  input {
+    width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(255,255,255,.16);
+    background: #0d1418; color: #eef6f5; font: 15px/1.4 inherit; padding: 13px 14px;
+  }
+  input:focus { outline: 2px solid rgba(0,214,190,.45); outline-offset: 1px; }
+  button, a.button {
+    display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none;
+    border: 0; border-radius: 14px; padding: 15px 18px; font-size: 16px; font-weight: 600;
+    background: #00d6be; color: #04100e; cursor: pointer; margin-top: 22px;
+  }
+  button.secondary { background: rgba(255,255,255,.08); color: #eef6f5; }
+  button:disabled { opacity: .5; cursor: default; }
+  .muted { color: #9fb4b2; font-size: 13px; }
+  .err { color: #ff9b9b; font-size: 14px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(0,214,190,.25); border-top-color: #00d6be; animation: spin .8s linear infinite;
+    vertical-align: -2px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img alt="Qtide" src="https://cdn.jsdelivr.net/gh/ggottes/qtide@main/assets/banner/banner.png"></div>
+
+  <section id="step-form" class="step on">
+    <h1>Sign in to Qobuz</h1>
+    <p class="lede">Your Qobuz account plays in Mochy through Qtide. The email and password below go
+      to the module, which asks Qobuz for a token; the password is not kept anywhere.</p>
+    <form id="form" autocomplete="on">
+      <label for="email">Email</label>
+      <input id="email" type="email" inputmode="email" autocomplete="username"
+             autocapitalize="none" spellcheck="false" placeholder="you@example.com" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" id="go">Sign in</button>
+    </form>
+    <p class="err" id="form-err" hidden></p>
+    <p class="muted" style="margin-top:18px">Qobuz's own login call is what the module makes, so a
+      password changed on qobuz.com works here at once. No email is sent from this page.</p>
+  </section>
+
+  <section id="step-wait" class="step">
+    <h1>Signing you in</h1>
+    <p class="lede" id="wait"><span class="spinner"></span>Mochy is taking it from here — the sheet
+      closes by itself once Qobuz answers.</p>
+    <p class="muted" id="slow" hidden>The first sign-in reads Qobuz's web player for its app id, which
+      can take a few seconds. Give it a moment.</p>
+    <p style="margin:18px 0 0"><button class="secondary" id="back">Back</button></p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+function show(step) {
+  for (const s of document.querySelectorAll('.step')) s.classList.toggle('on', s.id === step);
+}
+
+// base64 of the utf-8 bytes, so a password with an accent or an emoji survives
+function basic(email, password) {
+  const text = email + ':' + password;
+  let binary = '';
+  if (window.TextEncoder) {
+    for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  } else {
+    binary = unescape(encodeURIComponent(text));
+  }
+  return 'Basic ' + btoa(binary);
+}
+
+// Mochy's sign-in browser reports the authorization header of requests its pages make. A data: url
+// is read inside the renderer and never hits a network, so the header reaches Mochy's hook and the
+// password stays on the phone; the blob: attempt is for webviews that refuse headers on data: urls.
+function handOver(header) {
+  const attempts = [
+    () => fetch('data:,qobuz-hand-over', {
+      method: 'GET', headers: { authorization: header }, cache: 'no-store',
+    }),
+    () => {
+      const url = URL.createObjectURL(new Blob(['qobuz-hand-over'], { type: 'text/plain' }));
+      return fetch(url, { headers: { authorization: header }, cache: 'no-store' })
+        .finally(() => setTimeout(() => URL.revokeObjectURL(url), 2000));
+    },
+  ];
+  attempts.forEach((attempt, index) => {
+    const run = () => attempt().catch(() => {});
+    setTimeout(run, 60 + index * 500);
+  });
+}
+
+$('form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  if (!email || !password) {
+    $('form-err').textContent = 'Fill in both fields.';
+    $('form-err').hidden = false;
+    return;
+  }
+  $('form-err').hidden = true;
+  handOver(basic(email, password));
+  // the password is not needed again; leaving it in the box only invites a stray copy
+  $('password').value = '';
+  show('step-wait');
+  setTimeout(() => { $('slow').hidden = false; }, 7000);
+});
+
+$('back').addEventListener('click', () => {
+  $('slow').hidden = true;
+  show('step-form');
+});
+</script>
+</body>
+</html>
