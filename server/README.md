@@ -1,7 +1,7 @@
 # Qtide pool server
 
 One Next.js app on Vercel that holds each listener's **own** Tidal and Qobuz key, encrypted, and
-answers the Qtide — Pool module. Nobody sees anybody else's account: the phone only ever holds a
+answers the Qtide Pool module. Nobody sees anybody else's account: the phone only ever holds a
 signed cookie that names its row.
 
 ## What it does
@@ -21,7 +21,7 @@ signed cookie that names its row.
    - `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` — a free Upstash Redis
    - `NEXT_PUBLIC_SITE_URL` — your deployment's address, shown on the page
 2. Open the site, add your Qobuz token (and/or Tidal), tick "let my Mochy module play from this account".
-3. In Mochy: Qtide — Pool → add a server → paste the address.
+3. In Mochy: Qtide Pool → add a server → paste the address.
 
 ## How the keys are kept
 

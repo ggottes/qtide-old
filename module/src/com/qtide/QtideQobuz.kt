@@ -20,9 +20,11 @@ import com.mochyy.mochymusic.module.TrackQuery
 /**
  * Qobuz in Mochy, on your own account.
  *
- * Signing in happens on play.qobuz.com in Mochy's own browser, which hands the module the same
- * `X-User-Auth-Token` header the web player sends; pasting that token works too. The app id and
- * secret Qobuz's own player signs with are read from its script.
+ * Signing in happens on a Qtide page in Mochy's own browser: the login itself runs on Qobuz's own
+ * page, and the one-time code comes back to the Qtide page, which trades it for the account token
+ * and shows it to copy. The pasted token reaches the module through the `X-User-Auth-Token` field.
+ * On phones whose in-app browser can't load Qobuz's login page, the page tells the user to finish
+ * in their own browser and paste the token. The app id and signing secret are fixed in [Qobuz].
  *
  * Hi-Res asks for 24/192, then 24/96, then CD, and the label names the bit depth Qobuz actually
  * gave, so a 16/44.1 master under the Hi-Res chip reads as 16-bit rather than pretending.
@@ -31,8 +33,8 @@ class QtideQobuz : SourceModule, ModuleFields, ModuleArt {
 
     override val info = ModuleInfo(
         id = "qtide-qobuz",
-        name = "Qtide — Qobuz",
-        version = "1.5",
+        name = "Qtide Qobuz",
+        version = "1.8",
         description = "Qobuz: your own account, FLAC up to 24-bit on a Studio plan",
         sourceUrl = "https://github.com/ggottes/qtide",
         author = "geisselgottes",
@@ -48,21 +50,15 @@ class QtideQobuz : SourceModule, ModuleFields, ModuleArt {
     override val icon: String? get() = Art.icon("qobuz")
     override val banner: String? get() = Art.BANNER
 
-    // the web player refuses to render under 1024px wide, so the sign-in page has to be the desktop one
+    // the sign-in page logs in on Qobuz's own site (www.qobuz.com), gets the token back on the Qtide
+    // page and shows it there to copy; the user pastes it into the token field below.
     override val signIn = SignInSpec(
-        startUrl = "https://play.qobuz.com/login",
-        origins = listOf(
-            "https://play.qobuz.com",
-            "https://www.qobuz.com",
-            "https://accounts.qobuz.com",
-            "https://www.google.com",
-            "https://accounts.google.com",
-            "https://www.facebook.com",
-        ),
-        sessionOrigins = setOf("https://www.qobuz.com"),
-        desktopSite = true,
+        startUrl = "https://ggottes.github.io/qtide/qobuz.html",
+        origins = listOf("https://ggottes.github.io", "https://www.qobuz.com"),
+        sessionOrigins = setOf("https://ggottes.github.io"),
+        desktopSite = false,
         title = "Sign in to Qobuz",
-        subtitle = "Your Studio account plays in Mochy",
+        subtitle = "Log in on Qobuz's own page, copy the token it shows, paste it into the token field",
     )
 
     override val fields = listOf(
@@ -70,15 +66,17 @@ class QtideQobuz : SourceModule, ModuleFields, ModuleArt {
             id = "userToken",
             label = "Qobuz user token",
             kind = FieldKind.Text,
-            hint = "The X-User-Auth-Token header of the Qobuz web player",
-            description = "Sign in above and this fills itself, or paste the token here.",
+            hint = "Paste the X-User-Auth-Token the sign-in page shows",
+            description = "Tap Sign in, log in on Qobuz's page and copy the token it shows into this " +
+                "field. If Qobuz asks for a 1024-pixel-wide screen, open the sign-in page in your " +
+                "phone's browser instead and paste the token here.",
         ),
         ModuleField(
             id = "appPair",
             label = "Qobuz app id and secret (optional)",
             kind = FieldKind.Text,
             hint = "appId:secret",
-            description = "Left empty, they are read from Qobuz's own web player.",
+            description = "Left empty, the fixed app id and secret our Qobuz code uses are kept.",
         ),
     )
 
@@ -86,10 +84,6 @@ class QtideQobuz : SourceModule, ModuleFields, ModuleArt {
         values["userToken"]?.trim()?.takeIf { it.isNotEmpty() }?.let { host.storage.set("userToken", it) }
         values["appPair"]?.trim()?.takeIf { it.isNotEmpty() }?.let { host.storage.set("appPair", it) }
     }
-
-    /** the browser's own header: the same slot the field writes, so the page shows what it found */
-    override fun onSignInHeader(name: String, value: String, url: String): Boolean =
-        SignIn.qobuz(host, name, value)
 
     override val choices = listOf(
         ModuleChoice(

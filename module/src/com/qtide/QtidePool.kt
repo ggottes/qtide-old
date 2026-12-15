@@ -35,7 +35,7 @@ class QtidePool : ServerListModule, SourceModule, ModuleArt {
 
     override val info = ModuleInfo(
         id = "qtide-pool",
-        name = "Qtide — Pool",
+        name = "Qtide Pool",
         version = "1.0",
         description = "Your own Tidal and Qobuz through a Qtide server: sign in on the site, play here",
         sourceUrl = "https://github.com/ggottes/qtide",

@@ -31,5 +31,20 @@ fi
 REFLECT=$(findj "$G/org.jetbrains.kotlin/kotlin-reflect" "kotlin-reflect-1.6*.jar")
 SCRIPT=$(findj "$G/org.jetbrains.kotlin/kotlin-script-runtime" "*.jar")
 TROVE=$(findj "$G/org.jetbrains.intellij.deps/trove4j" "*.jar")
+# a machine that only ever ran gradle has none of this in the module cache, but gradle's own lib folder
+# carries a whole kotlin toolchain (compiler, stdlib, serialization, coroutines): fill the gaps from the
+# newest one it keeps around
+DIST=$(ls -d "$HOME"/.gradle/wrapper/dists/*/*/gradle-*/lib 2>/dev/null | sort -V | tail -1)
+if [ -n "$DIST" ] && { [ -z "$COMPILER" ] || [ -z "$SERJSON" ] || [ -z "$SERCORE" ] || [ -z "$SCRIPT" ]; }; then
+  [ -n "$COMPILER" ]    || COMPILER=$(findj "$DIST" "kotlin-compiler-embeddable-*.jar")
+  [ -n "$STDLIB" ]      || STDLIB=$(findj "$DIST" "kotlin-stdlib-*.jar")
+  [ -n "$REFLECT" ]     || REFLECT=$(findj "$DIST" "kotlin-reflect-*.jar")
+  [ -n "$SCRIPT" ]      || SCRIPT=$(findj "$DIST" "kotlin-script-runtime-*.jar")
+  [ -n "$COROUTINES" ]  || COROUTINES=$(findj "$DIST" "kotlinx-coroutines-core-jvm-*.jar")
+  [ -n "$SERJSON" ]     || SERJSON=$(findj "$DIST" "kotlinx-serialization-json-jvm-*.jar")
+  [ -n "$SERCORE" ]     || SERCORE=$(findj "$DIST" "kotlinx-serialization-core-jvm-*.jar")
+  [ -n "$ANNOTATIONS" ] || ANNOTATIONS=$(findj "$DIST" "annotations-*.jar")
+  echo "toolchain: the rest from $(basename "$(dirname "$DIST")")" >&2
+fi
 export COMPILER_CP="$COMPILER:$STDLIB:$REFLECT:$SCRIPT:$TROVE:$COROUTINES:$ANNOTATIONS:$SERJSON:$SERCORE"
 export LIBS="$STDLIB:$COROUTINES:$ANNOTATIONS:$SERJSON:$SERCORE"

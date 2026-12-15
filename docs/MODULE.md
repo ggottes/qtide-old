@@ -52,8 +52,8 @@ Nothing is downloaded by mochy: the url is handed to its player, and **the playe
 | | sign-in | search | stream |
 | --- | --- | --- | --- |
 | Tidal | device login approved at `link.tidal.com`, or a pasted refresh token; two client pairs, one per tier | `api.tidal.com/v1/search/tracks` | CD: one FLAC link · hi-res: DASH manifest as a `data:` uri · High/Low: one M4A link |
-| Qobuz | `play.qobuz.com` in mochy's browser sends `X-User-Auth-Token`, or the token is pasted; app pair scraped from the player | `track/search` | `track/getFileUrl` with an md5 signature: one FLAC link |
-| Deezer | `arl` copied from deezer.com (an HttpOnly cookie no browser hands over) → `checkForm` + licence token | `api.deezer.com/search` | licence → `media.deezer.com/v1/get_url`, then the striped file is decrypted with Blowfish (`Blowfish.kt`) and saved; a preview is never played |
+| Qobuz | Qtide page sends you to Qobuz's own login, trades the returned code for the token and shows it to copy; pasted into the token field; fixed built-in app pair | `track/search` | `track/getFileUrl` with an md5 signature: one FLAC link |
+| Deezer | Qtide page takes the email and password, the module posts them to `connect.deezer.com/oauth/user_auth.php` → `user.getArl` and saves the `arl`; a pasted `arl` works too → `checkForm` + licence token | `api.deezer.com/search` | licence → `media.deezer.com/v1/get_url`, then the striped file is decrypted with Blowfish (`Blowfish.kt`) and saved; a preview is never played |
 
 Each quality chip is a ceiling with a floor: Hi-Res asks for the top tier and falls to CD (Tidal
 `HI_RES_LOSSLESS` → `LOSSLESS`, Qobuz 27 → 7 → 6), High asks for `HIGH` and falls to `LOW`, and the

@@ -6,10 +6,10 @@ ones you need.
 
 | zip | module | signing in | what you get |
 | --- | --- | --- | --- |
-| `qtide-pool.mochyymodule.zip` | **Qtide — Pool** | a Qtide server link ([`server/`](server)) | your own Tidal/Qobuz through that server; the phone never holds a key |
-| `qtide-tidal.mochyymodule.zip` | **Qtide — Tidal** | **Sign in** → link.tidal.com (or a pasted refresh token) | FLAC 16/44.1 and, where the master allows, **hi-res up to 24-bit** (as DASH); AAC 320 / 96 on the High chip |
-| `qtide-qobuz.mochyymodule.zip` | **Qtide — Qobuz** | **Sign in** → play.qobuz.com (or a pasted `X-User-Auth-Token`) | FLAC 16/44.1, up to 24/192 on Studio accounts; CDN links, so downloads work |
-| `qtide-deezer.mochyymodule.zip` | **Qtide — Deezer** | the `arl` cookie, copied from deezer.com | **FLAC** on a HiFi account, MP3 320 otherwise — the file is decrypted in the module |
+| `qtide-pool.mochyymodule.zip` | **Qtide Pool** | a Qtide server link ([`server/`](server)) | your own Tidal/Qobuz through that server; the phone never holds a key |
+| `qtide-tidal.mochyymodule.zip` | **Qtide Tidal** | **Sign in** → link.tidal.com (or a pasted refresh token) | FLAC 16/44.1 and, where the master allows, **hi-res up to 24-bit** (as DASH); AAC 320 / 96 on the High chip |
+| `qtide-qobuz.mochyymodule.zip` | **Qtide Qobuz** | **Sign in** → qobuz.com login, copy the token it shows into the field | FLAC 16/44.1, up to 24/192 on Studio accounts; CDN links, so downloads work |
+| `qtide-deezer.mochyymodule.zip` | **Qtide Deezer** | **Sign in** with Deezer email and password (or a pasted `arl`) | **FLAC** on a HiFi account, MP3 320 otherwise — the file is decrypted in the module |
 
 Install any combination. Mochy asks players in the order you drag them on the modules page, so put
 whichever you trust first; a module below YouTube Music is only asked after YouTube has nothing.
@@ -24,8 +24,8 @@ what actually played.
 1. Take the zips you want from the newest release (`…-debug.mochyymodule.zip` for a debug Mochy).
 2. Send it to the phone.
 3. Mochy → settings → modules → **add a module** → **add from a file** → pick the zip → **add**.
-4. Open each module's page and tap **Sign in** (Deezer asks for its `arl` cookie in the field; see
-   [docs/TOKENS.md](docs/TOKENS.md)). Mochy turns the module on by itself once the account is in.
+4. Open each module's page and tap **Sign in** (see [docs/TOKENS.md](docs/TOKENS.md)). Mochy turns
+   the module on by itself once the account is in.
 5. On the modules page, drag them above YouTube Music so they are asked first.
 
 A debug build of Mochy only accepts a zip signed with the **debug** key, a release build one signed
@@ -39,9 +39,9 @@ Each module has one field:
 | field | where it comes from |
 | --- | --- |
 | **Tidal refresh token** | sign in at tidal.com, or reuse one from streamrip/tiddl. The module renews its access token itself. |
-| **Qobuz user token** | the Qobuz web player → developer tools → Network → any request's `X-User-Auth-Token` header. |
-| **Qobuz app id and secret** (optional, Qobuz module) | `appId:secret` if you have your own pair; left empty they are read from Qobuz's player script. |
-| **Deezer ARL** | deezer.com → developer tools → Application → Cookies → `arl`. |
+| **Qobuz user token** | the Qtide sign-in page logs in on Qobuz's own page and shows the token to copy; paste it into the field (if Qobuz's login page asks for a 1024-pixel-wide screen in Mochy, do it in your phone's own browser). |
+| **Qobuz app id and secret** (optional, Qobuz module) | `appId:secret` if you have your own pair; left empty the fixed built-in pair is used. |
+| **Deezer ARL** | **Sign in** with your Deezer email and password fills it; or paste `arl` from deezer.com → developer tools → Application → Cookies. |
 
 Tokens live on the phone only, in that module's own storage; nothing is sent anywhere else.
 
@@ -85,7 +85,7 @@ module/src/com/qtide/
 ├── QtideDeezer.kt        the Deezer module
 ├── Sources.kt            the song flow they share: search, match, open, hand over
 ├── Tidal.kt              session, search, stream (link + hi-res DASH)
-├── Qobuz.kt              session (app pair scraped or given), search, signed stream
+├── Qobuz.kt              session (fixed app pair or given), search, signed stream
 ├── Deezer.kt             ARL session, search, licence stream
 ├── Blowfish.kt           Deezer's striped files are decrypted with this
 ├── Ladder.kt             one quality chip's steps, best first
@@ -115,9 +115,10 @@ fix to the shared code reaches all three at once.
   preview: an account that can't be given a full file (Free has no streaming) gets a line saying
   which call refused. The file is decrypted here — a 5-minute FLAC is about 39 MB and takes under a
   second to unwind.
-- **Signing in to Deezer** can't be fully automatic: `arl` is an `HttpOnly` cookie, and Mochy's
-  sign-in browser only forwards request headers, never cookies. The page opens deezer.com for you;
-  the cookie is still copied from a desktop browser once.
+- **Signing in to Deezer** runs through `connect.deezer.com`'s own login endpoints, with the fixed
+  web-login app pair built into the module (nothing scraped from the player). Deezer's newer
+  account.deezer.com login sits behind a browser challenge that can't be solved from a module, so
+  the Qtide page takes the email and password and the module does that sign-in call itself.
 - **The icon and banner are links**, served from this repo through jsDelivr. Mochy asks a code
   module for its pictures once, before it can give it a folder, so a file path can't work; a link
   needs nothing from the app. They are cached after the first load.

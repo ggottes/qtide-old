@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import './globals.css'
 
 export const metadata = {
-  title: 'Qtide — pool',
+  title: 'Qtide Pool',
   description: 'Your own Tidal and Qobuz, behind one link for Mochy',
 }
 

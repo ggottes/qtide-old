@@ -33,7 +33,7 @@ class QtideTidal : SourceModule, ModuleFields, ModuleArt {
 
     override val info = ModuleInfo(
         id = "qtide-tidal",
-        name = "Qtide — Tidal",
+        name = "Qtide Tidal",
         version = "1.5",
         description = "Tidal: your own account, lossless and hi-res where it has it",
         sourceUrl = "https://github.com/ggottes/qtide",
@@ -129,9 +129,7 @@ class QtideTidal : SourceModule, ModuleFields, ModuleArt {
      * what closes the sheet by itself and fills the field: no copying, no second press.
      */
     override fun onSignInHeader(name: String, value: String, url: String): Boolean {
-        if (!name.equals("authorization", ignoreCase = true)) return false
-        val token = value.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
-        if (token.length < 40) return false
+        val token = SignIn.bearer(name, value)?.takeIf { it.length >= 40 } ?: return false
         host.storage.set("refreshToken", token)
         host.storage.set("deviceUserCode", null)
         Tidal.forget(host)

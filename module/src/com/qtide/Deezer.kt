@@ -17,6 +17,13 @@ internal object Deezer {
     private const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
+    // connect.deezer.com's own web-login app pair: the same fixed pair every browser sign-in posts
+    // to user_auth.php, nothing read from the web player
+    private const val APP_ID = "447462"
+    private const val APP_SALT = "a83bf7f38ad2f137e444727cfc3775cf"
+    private const val AUTH_URL = "https://connect.deezer.com/oauth/auth.php"
+    private const val USER_AUTH_URL = "https://connect.deezer.com/oauth/user_auth.php"
+
     /** the formats each chip asks for, best first; a HiFi account's FLAC, then the mp3s */
     private val RUNGS = mapOf(
         "lossless" to listOf("FLAC", "MP3_320", "MP3_128"),
@@ -41,6 +48,10 @@ internal object Deezer {
     /** the cookies to send with the arl: only the sid, which is where the csrf token is bound (see [open]) */
     private val jar = LinkedHashMap<String, String>()
 
+    /** who the last opened session belongs to, for the module's account line */
+    var lastWho = ""
+        private set
+
     /** why the last [stream] came back empty, as a sentence for the module's page */
     var lastReason = ""
         private set
@@ -57,6 +68,7 @@ internal object Deezer {
     fun reset() {
         session = null
         signedInAs = null
+        lastWho = ""
         jar.clear()
     }
 
@@ -65,6 +77,84 @@ internal object Deezer {
         reset()
         return open(host, arl)?.plan
     }
+
+    // ---- sign-in --------------------------------------------------------------------------
+
+    /**
+     * Email and password in, the account's `arl` out, through connect.deezer.com's own sign-in
+     * endpoints (the same three calls the connect login page makes, with no captcha in the way).
+     * Null when Deezer turns the login down; [lastReason] says why, never the password itself.
+     */
+    fun login(host: ModuleHost, email: String, password: String): String? {
+        lastReason = ""
+        lastRefusal = ""
+        val auth = host.http(HttpRequest(AUTH_URL, headers = mapOf("User-Agent" to UA, "Accept" to "*/*")))
+        if (!auth.ok) {
+            lastReason = "Deezer's sign-in page answered HTTP ${auth.code}"
+            return null
+        }
+        // mochy joins every Set-Cookie into one comma-separated header; the first cookie is the session
+        val sid = Regex("""(?:^|[,\s;])sid=([^;,\s]+)""")
+            .find(auth.header("set-cookie").orEmpty())
+            ?.groupValues
+            ?.get(1)
+        if (sid.isNullOrBlank()) {
+            lastReason = "Deezer's sign-in page handed out no session"
+            return null
+        }
+        val passwordMd5 = md5(password)
+        val hash = md5(APP_ID + email + passwordMd5 + APP_SALT)
+        val query = "app_id=$APP_ID&login=${enc(email)}&password=$passwordMd5&hash=$hash"
+        val response = host.http(
+            HttpRequest(
+                "$USER_AUTH_URL?$query",
+                headers = mapOf("User-Agent" to UA, "Accept" to "*/*", "Cookie" to "sid=$sid"),
+            ),
+        )
+        if (!response.ok) {
+            lastReason = "Deezer's login answered HTTP ${response.code}"
+            return null
+        }
+        val answer = Json.obj(response.text)
+        val token = Json.text(answer, "access_token")?.takeIf { it.isNotBlank() }
+        if (token == null) {
+            val error = Json.objOf(answer?.get("error"))
+            lastReason = Json.text(error, "message")?.let { "Deezer said: $it" }
+                ?: "Deezer refused the email or password"
+            return null
+        }
+        // the sid cookie from auth.php is bound to the token: user.getArl needs both
+        val arlUrl = "https://www.deezer.com/ajax/gw-light.php?api_version=1.0&api_token=null&input=3" +
+            "&method=user.getArl&cid=${(100000..999999).random()}"
+        val arlResponse = host.http(
+            HttpRequest(
+                arlUrl,
+                headers = mapOf(
+                    "User-Agent" to UA,
+                    "Accept" to "*/*",
+                    "Authorization" to "Bearer $token",
+                    "Cookie" to "sid=$sid",
+                    "Origin" to "https://connect.deezer.com",
+                    "Referer" to "https://connect.deezer.com/",
+                ),
+            ),
+        )
+        if (!arlResponse.ok) {
+            lastReason = "Deezer's key call answered HTTP ${arlResponse.code}"
+            return null
+        }
+        val arl = Json.text(Json.obj(arlResponse.text), "results")?.trim()
+        if (arl.isNullOrBlank() || !arl.matches(Regex("[0-9a-f]{150,220}", RegexOption.IGNORE_CASE))) {
+            lastReason = "Deezer did not hand back an arl"
+            return null
+        }
+        return arl
+    }
+
+    private fun md5(text: String): String =
+        java.security.MessageDigest.getInstance("MD5")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     // ---- session --------------------------------------------------------------------------
 
@@ -81,10 +171,16 @@ internal object Deezer {
         val user = gateway(host, arl, "deezer.getUserData", null) ?: return null
         lastRefusal = Json.text(user, "VALID_TOKEN_REQUIRED").orEmpty()
         val token = Json.text(user, "checkForm") ?: return null
-        // the answer's SESSION_ID *is* the sid cookie, and the csrf token is bound to it. mochy's host
-        // keeps only the last Set-Cookie line, so the cookie never crosses the bridge: read it here.
+        // the answer's SESSION_ID *is* the sid cookie, and the csrf token is bound to it: read it
+        // straight from the answer instead of parsing set-cookie back out of the header
         Json.text(user, "SESSION_ID")?.takeIf { it.isNotBlank() }?.let { jar["sid"] = it }
         val profile = Json.objOf(user["USER"])
+        lastWho = Json.text(profile, "BLOG_NAME")?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(Json.text(profile, "FIRSTNAME"), Json.text(profile, "LASTNAME"))
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+                .takeIf { it.isNotBlank() }
+            ?: ""
         // deezer answers a rejected ARL with its anonymous user, a usable token and streaming off:
         // user id 0 is the tell every other client checks, and without it a dead cookie looked signed in
         val userId = Json.long(profile, "USER_ID") ?: 0

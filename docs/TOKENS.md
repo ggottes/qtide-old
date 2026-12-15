@@ -16,23 +16,27 @@ you share.
 
 ## Qobuz
 
-Tap **Sign in**; the browser opens play.qobuz.com's login in its desktop layout (the player refuses to
-render narrow). After you log in, the first request the page makes to `www.qobuz.com/api.json` carries
-the `X-User-Auth-Token` header, Mochy hands it to the module, and the sheet closes with the account in.
+Tap **Sign in**; a Qtide page sends you to Qobuz's own login page. When Qobuz sends you back, the
+page trades the one-time code for the account token and shows it so you can copy it. Paste that token
+into the **Qobuz user token** field and save. It is `X-User-Auth-Token`; the module checks it with a
+`user/get` before streaming. The password never touches the Qtide page.
 
-By hand: developer tools → Network → any request to `www.qobuz.com/api.json` → copy
-`X-User-Auth-Token`. The app id and secret are read from Qobuz's own player script, so they are not
-asked for; if you have your own pair, put `appId:secret` in the optional field.
+Some phones' in-app browsers can't load Qobuz's login page: it asks for a display at least 1024
+pixels wide. If you see that, open `https://ggottes.github.io/qtide/qobuz.html` in your phone's own
+browser (Chrome, Safari…), log in there, copy the token, and paste it into the field in Mochy.
+
+The app id and signing secret are fixed in the module (nothing is scraped from the web player); a
+pair you have can go in `appId:secret`.
 
 ## Deezer
 
-The ARL is an `HttpOnly` cookie, which no browser hands to an app. **Open Deezer** on the module's
-page takes you to the site (handy on a phone with no devtools), but the cookie itself has to be copied
-somewhere it can be read:
+Tap **Sign in**; a Qtide page asks for your Deezer email and password. It hands them to the module,
+which signs in through Deezer's own `connect.deezer.com` endpoints and saves the `arl` key the
+account gets, so Mochy closes the sheet with the account in. The password is only sent to Deezer's
+sign-in call and is not stored.
 
-1. Open [deezer.com](https://www.deezer.com) on a computer, signed in.
-2. Developer tools → Application → Cookies → `https://www.deezer.com`.
-3. Copy the `arl` cookie's value (about 190 characters) into the module's field.
+An `arl` from a computer still works: deezer.com → developer tools → Application → Cookies → copy
+the `arl` value (about 190 characters) into the **Deezer ARL** field.
 
 A Deezer Free account has no streaming, so the module says so instead of playing a preview. HiFi
 plays FLAC; everything else plays MP3.

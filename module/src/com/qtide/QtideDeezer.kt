@@ -20,8 +20,10 @@ import com.mochyy.mochymusic.module.TrackQuery
 /**
  * Deezer in Mochy, on your own account.
  *
- * The `arl` cookie is the sign-in. The browser above opens deezer.com so it can be copied from
- * there, but the cookie is HttpOnly and Mochy never forwards it, so the field stays.
+ * Signing in happens on a Qtide page in Mochy's own browser: the page takes the Deezer email and
+ * password and sends them to this module as `authorization: Basic …`; the module posts them to
+ * connect.deezer.com's own sign-in endpoints and gets the account's `arl` cookie back, so the user
+ * never copies a cookie. An `arl` pasted into the field still works too.
  *
  * Deezer answers with a file whose every third 2048-byte slice is Blowfish-encrypted, so the module
  * decrypts it and saves one plain flac/mp3 in its own folder. Only a full file is ever played: an
@@ -32,8 +34,8 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
 
     override val info = ModuleInfo(
         id = "qtide-deezer",
-        name = "Qtide — Deezer",
-        version = "1.5",
+        name = "Qtide Deezer",
+        version = "1.6",
         description = "Deezer: your own account, FLAC on a HiFi plan",
         sourceUrl = "https://github.com/ggottes/qtide",
         author = "geisselgottes",
@@ -49,16 +51,16 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
     override val icon: String? get() = Art.icon("deezer")
     override val banner: String? get() = Art.BANNER
 
-    // The page is a guide, not a sign-in: Deezer's login sits behind a captcha and its API sends no CORS
-    // headers, so a page can neither log in nor read the cookie. It walks the user through the one
-    // browser step instead, checks the value looks like an arl, and hands it over to the copy box.
+    // The page asks for the Deezer email and password and hands them to the module through the
+    // authorization header; the module makes the sign-in calls and saves the arl, so the sheet
+    // closes itself once the account is in.
     override val signIn = SignInSpec(
         startUrl = "https://ggottes.github.io/qtide/deezer.html",
-        origins = listOf("https://ggottes.github.io", "https://www.deezer.com", "https://deezer.com"),
+        origins = listOf("https://ggottes.github.io"),
         sessionOrigins = setOf("https://ggottes.github.io"),
         desktopSite = false,
-        title = "Get your Deezer key",
-        subtitle = "One browser step, then paste the arl into the field",
+        title = "Sign in to Deezer",
+        subtitle = "Use your Deezer email and password; the arl key is fetched for you",
     )
 
     override val fields = listOf(
@@ -66,21 +68,37 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
             id = "arl",
             label = "Deezer ARL",
             kind = FieldKind.Text,
-            hint = "The arl cookie of a signed-in deezer.com",
-            description = "Press Sign in for a step-by-step page. Or on a computer: deezer.com → F12 → " +
-                "Application → Cookies → copy the arl value into here.",
+            hint = "Filled by Sign in, or paste the arl cookie of a signed-in deezer.com",
+            description = "Tap Sign in and log in with your Deezer email and password. Or on a computer: " +
+                "deezer.com → F12 → Application → Cookies → copy the arl value into here.",
         ),
     )
 
     override fun onFields(values: Map<String, String>) {
         val fresh = values["arl"]?.trim().orEmpty()
         // a new cookie means the old session (and its licence) is for another account
-        if (fresh.isNotEmpty() && fresh != host.storage.get("arl")) Deezer.reset()
-        values["arl"]?.trim()?.takeIf { it.isNotEmpty() }?.let { host.storage.set("arl", it) }
+        if (fresh.isNotEmpty() && fresh != host.storage.get("arl")) {
+            Deezer.reset()
+            host.storage.set("who", null)
+            host.storage.set("plan", null)
+            host.storage.set("arl", fresh)
+        }
     }
 
-    /** the ARL is a cookie Mochy never hands over: the page is a shortcut, the field is the sign-in */
-    override fun onSignInHeader(name: String, value: String, url: String): Boolean = false
+    /** the sign-in page's email and password: exchange them for the account's arl on Deezer */
+    override fun onSignInHeader(name: String, value: String, url: String): Boolean {
+        val (email, password) = SignIn.basic(name, value) ?: return false
+        val arl = runCatching { Deezer.login(host, email, password) }.getOrNull()
+        if (arl.isNullOrBlank()) {
+            runCatching { host.log("Deezer sign-in failed: ${Deezer.lastReason}") }
+            return false
+        }
+        Deezer.reset()
+        host.storage.set("arl", arl)
+        host.storage.set("who", null)
+        host.storage.set("plan", null)
+        return true
+    }
 
     override val choices = listOf(
         ModuleChoice(
@@ -108,6 +126,7 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
         val plan = Deezer.check(host, arl)
             ?: return AccountState.Expired(Deezer.lastReason.ifBlank { "Deezer refused the ARL" })
         host.storage.set("plan", plan)
+        Deezer.lastWho.takeIf { it.isNotBlank() }?.let { host.storage.set("who", it) }
         return AccountState.SignedIn(accountLabel("Deezer", host.storage.get("who"), plan))
     }
 

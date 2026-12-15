@@ -3,110 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qtide — Deezer key</title>
+<title>Qtide Deezer sign-in</title>
 <style>
   :root { color-scheme: dark; }
   body {
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
     background: #07090b;
-    background-image: radial-gradient(130% 110% at 78% 25%, #12222a 0%, #07090b 72%);
-    font: 16px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef6f5; padding: 24px;
+    background-image: radial-gradient(130% 110% at 78% 30%, #12222a 0%, #07090b 72%);
+    font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef6f5; padding: 24px;
     box-sizing: border-box;
   }
-  main { width: 100%; max-width: 520px; }
-  .brand { text-align: center; margin-bottom: 26px; }
-  .brand img { width: 230px; }
-  h1 { font-size: 22px; margin: 0 0 8px; }
-  p.lede { margin: 0 0 20px; color: #9fb4b2; font-size: 14px; }
-  p.why { margin: 0 0 20px; color: #9fb4b2; font-size: 13px; border-left: 2px solid #24343a; padding-left: 12px; }
-  h2 { font-size: 15px; margin: 22px 0 6px; }
-  ol { margin: 0 0 4px; padding-left: 22px; color: #dfe9e7; font-size: 14px; }
-  li { margin: 0 0 8px; }
-  code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: rgba(255,255,255,.07); padding: 2px 5px; border-radius: 5px; }
-  textarea {
-    width: 100%; box-sizing: border-box; min-height: 92px; resize: none; border-radius: 12px;
-    border: 1px solid rgba(255,255,255,.16); background: #0d1418; color: #eef6f5;
-    font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 12px; word-break: break-all; margin-top: 6px;
+  main { width: 100%; max-width: 460px; }
+  .brand { text-align: center; margin-bottom: 28px; }
+  .brand img { width: 240px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.lede { margin: 0 0 22px; color: #9fb4b2; font-size: 14px; }
+  label { display: block; font-size: 13px; color: #9fb4b2; margin: 14px 0 6px; }
+  input {
+    width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(255,255,255,.16);
+    background: #0d1418; color: #eef6f5; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 13px 14px;
   }
-  .state { font-size: 13px; margin-top: 8px; min-height: 18px; }
-  .state.ok { color: #00d6be; }
-  .state.bad { color: #ff9b9b; }
-  .state.idle { color: #9fb4b2; }
+  input:focus { outline: 2px solid rgba(0,214,190,.45); outline-offset: 1px; }
   button {
-    display: block; width: 100%; box-sizing: border-box; border: 0; border-radius: 12px;
-    padding: 14px 16px; font-size: 15px; font-weight: 600; background: #00d6be; color: #04100e;
-    cursor: pointer; margin-top: 12px;
+    display: block; width: 100%; box-sizing: border-box; text-align: center;
+    border: 0; border-radius: 14px; padding: 15px 18px; font-size: 16px; font-weight: 600;
+    background: #00d6be; color: #04100e; cursor: pointer; margin-top: 22px;
   }
-  button.ghost { background: rgba(255,255,255,.08); color: #eef6f5; }
-  button:disabled { opacity: .45; cursor: default; }
-  a { color: #00d6be; }
+  button:disabled { opacity: .5; cursor: default; }
+  .state { font-size: 13px; margin-top: 12px; min-height: 18px; color: #9fb4b2; }
+  .state.bad { color: #ff9b9b; }
+  .state.ok { color: #7fe8d8; }
+  .note {
+    margin-top: 22px; padding: 14px 16px; border-radius: 12px; font-size: 13px; line-height: 1.5;
+    background: rgba(255,193,94,.1); border: 1px solid rgba(255,193,94,.35); color: #f3dcae;
+  }
+  .note strong { display: block; color: #ffd58a; margin-bottom: 6px; }
+  .note p { margin: 6px 0 0; }
+  .muted { color: #9fb4b2; font-size: 13px; margin-top: 18px; }
+  .muted code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: rgba(255,255,255,.07); padding: 2px 5px; border-radius: 5px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(0,214,190,.25); border-top-color: #00d6be; animation: spin .8s linear infinite;
+    vertical-align: -2px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <main>
   <div class="brand"><img alt="Qtide" src="https://cdn.jsdelivr.net/gh/ggottes/qtide@main/assets/banner/banner.png"></div>
 
-  <h1>Deezer key</h1>
-  <p class="lede">Deezer has no way to sign an app in with a password any more — its login is behind a
-    captcha — so the key has to be taken from a browser once. That key is the <code>arl</code> cookie.</p>
+  <h1>Sign in to Deezer</h1>
+  <p class="lede">Use your Deezer email and password. Qtide asks Deezer for the account's <code>arl</code>
+    key and saves it; Mochy closes this sheet when you're in.</p>
 
-  <p class="why">Qtide only ever sends it to Deezer, never anywhere else, and it stays on this phone.</p>
+  <form id="form" autocomplete="on" novalidate>
+    <label for="email">Deezer email</label>
+    <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+           autocapitalize="none" spellcheck="false" placeholder="you@example.com">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password"
+           placeholder="Your Deezer password">
+    <button id="go" type="submit">Sign in</button>
+  </form>
 
-  <h2>On a computer</h2>
-  <ol>
-    <li>Open <a href="https://www.deezer.com" target="_blank" rel="noopener">deezer.com</a> and sign in.</li>
-    <li>Press <code>F12</code> and open <b>Application</b> (Chrome/Edge) or <b>Storage</b> (Firefox).</li>
-    <li>Cookies → <code>https://www.deezer.com</code> → find <code>arl</code>.</li>
-    <li>Copy only the value (192 letters and digits), not the whole cookie.</li>
-  </ol>
+  <p class="state" id="status" aria-live="polite"></p>
 
-  <h2>Or on this phone</h2>
-  <ol>
-    <li>Open <a href="https://www.deezer.com" target="_blank" rel="noopener">deezer.com</a> in a browser and sign in.</li>
-    <li>If your browser has no devtools, use a phone that shares the account once, or a laptop.</li>
-  </ol>
+  <div class="note" id="where" hidden>
+    <strong>Open this page from Mochy</strong>
+    <p>Signing in only works inside Mochy: Settings → Modules → <em>Qtide Deezer</em> → <em>Sign in</em>.
+      A normal browser tab can't reach the module.</p>
+  </div>
 
-  <h2>Check it</h2>
-  <textarea id="key" placeholder="paste the arl value here" spellcheck="false" autocomplete="off"></textarea>
-  <p class="state idle" id="state">Nothing pasted yet.</p>
-  <button id="copy" disabled>Copy for the module</button>
-  <button class="ghost" id="open">Open deezer.com</button>
+  <p class="muted">Already have an <code>arl</code> from a computer? On deezer.com press <code>F12</code>
+    → Application → Cookies → copy the <code>arl</code> value and paste it into the <em>Deezer ARL</em>
+    field on the module's page instead. Your password goes only to Deezer, never anywhere else.</p>
 </main>
 <script>
-const $ = (id) => document.getElementById(id)
-const ARL = /^[0-9a-f]{150,220}$/i
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status');
 
-function check() {
-  const value = $('key').value.trim()
-  const state = $('state')
-  if (!value) {
-    state.className = 'state idle'
-    state.textContent = 'Nothing pasted yet.'
-    $('copy').disabled = true
-    return
-  }
-  const good = ARL.test(value)
-  state.className = 'state ' + (good ? 'ok' : 'bad')
-  state.textContent = good
-    ? 'Looks like an arl: ' + value.length + ' characters. Paste it into the module\'s ARL field.'
-    : 'That doesn\'t look like an arl — it should be ~192 letters and digits. Check you copied the value, not the whole cookie.'
-  $('copy').disabled = !good
+function setStatus(html, kind) {
+  statusEl.className = 'state' + (kind ? ' ' + kind : '');
+  statusEl.innerHTML = html;
 }
 
-$('key').addEventListener('input', check)
-$('copy').addEventListener('click', async () => {
-  const value = $('key').value.trim()
-  try {
-    await navigator.clipboard.writeText(value)
-  } catch {
-    $('key').select()
-    document.execCommand && document.execCommand('copy')
+// base64 of UTF-8 text, the payload of an HTTP Basic authorization header
+function basic(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return 'Basic ' + btoa(binary);
+}
+
+let timer = 0;
+function fail(message) {
+  clearTimeout(timer);
+  $('go').disabled = false;
+  $('go').textContent = 'Sign in';
+  setStatus(message, 'bad');
+}
+
+$('form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  if (!email || !password) {
+    setStatus('Type your Deezer email and password first.', 'bad');
+    return;
   }
-  const state = $('state')
-  state.className = 'state ok'
-  state.textContent = 'Copied — paste it into Qtide — Deezer → Deezer ARL.'
-})
-$('open').addEventListener('click', () => window.open('https://www.deezer.com', '_blank', 'noopener'))
+  const bridge = window.MochyCapture;
+  const hasBridge = bridge && typeof bridge.onHeader === 'function';
+  // the fetch hook is Mochy's other way in, when the page runs in its sign-in browser
+  if (!hasBridge && !window.__mochyHooked) {
+    $('where').hidden = false;
+    setStatus('This page has to be opened from Mochy.', 'bad');
+    return;
+  }
+  $('where').hidden = true;
+  $('go').disabled = true;
+  $('go').textContent = 'Signing in…';
+  setStatus('<span class="spinner"></span>Asking Deezer for your key…', '');
+  const header = basic(email + ':' + password);
+  const url = location.origin + location.pathname;
+  // let the spinner paint before the bridge call, which runs the module's requests
+  setTimeout(() => {
+    try {
+      if (hasBridge) {
+        bridge.onHeader('authorization', header, url);
+      } else {
+        // Mochy's hook forwards the header on its own; this request only carries it there
+        fetch(url, { method: 'POST', headers: { Authorization: header }, body: '', cache: 'no-store' })
+          .catch(() => {});
+      }
+    } catch (e) {
+      fail('This page couldn\'t reach Mochy. Close the sheet and open Sign in again.');
+      return;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      fail('Still here? Check your Deezer email and password and try again.');
+    }, 10000);
+  }, 60);
+});
 </script>
 </body>
 </html>

@@ -11,7 +11,7 @@ qtide-tidal.mochyymodule.zip      (one zip per service: tidal, qobuz, deezer)
 | field | value here | what mochy does with it |
 | --- | --- | --- |
 | `id` | `qtide-tidal`, `qtide-qobuz` or `qtide-deezer` | stable forever; an update reuses it |
-| `name` | `Qtide — Tidal` / `— Qobuz` / `— Deezer` | the row and the page |
+| `name` | `Qtide Tidal` / `Qtide Qobuz` / `Qtide Deezer` | the row and the page |
 | `version` | `1.0` | shown, and on the update button |
 | `description` | one line | under the name |
 | `author` | `geisselgottes` | under module info |

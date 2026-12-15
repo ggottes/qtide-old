@@ -22,6 +22,7 @@ build_one() {
   resources=$5
   out=$6          # qtide-debug.mochyymodule.zip
   icon=$7         # this service's icon, at the zip root
+  ver=$8          # the version in manifest.json, matched to the module class
 
   work="work/$id"
   rm -rf "$work"
@@ -58,11 +59,11 @@ build_one() {
   )
 
   mkdir -p build
-  "$PYTHON" -I - "$work/apk/module.apk" "build/$out" "$id" "$name" "$description" "$resources" "$icon" <<'PY'
+  "$PYTHON" -I - "$work/apk/module.apk" "build/$out" "$id" "$name" "$description" "$resources" "$icon" "$ver" <<'PY'
 import json, sys, zipfile
-apk, out, mid, name, desc, resources, icon = sys.argv[1:8]
+apk, out, mid, name, desc, resources, icon, ver = sys.argv[1:9]
 manifest = {
-    "id": mid, "name": name, "version": "1.5", "author": "geisselgottes",
+    "id": mid, "name": name, "version": ver, "author": "geisselgottes",
     "description": desc, "resources": [r for r in resources.split(",") if r], "code": "module.apk",
     # the pictures are also beside the manifest, the way a link module carries its own
     "icon": "icon.png", "banner": "banner.png",
@@ -99,11 +100,13 @@ fi
 
 echo "2/3 zips"
 # the key, not the manifest id: a debug and a release zip of the same module replace each other
-build_one com.qtide.QtideTidal  qtide-tidal${SUFFIX}  "Qtide — Tidal"  "Tidal: your own account, lossless and hi-res where it has it" "search,stream" "$TIDAL_OUT"  assets/icons/icon-tidal.png
-build_one com.qtide.QtideQobuz  qtide-qobuz${SUFFIX}  "Qtide — Qobuz"  "Qobuz: your own account, FLAC up to 24-bit on a Studio plan" "search,stream" "$QOBUZ_OUT"  assets/icons/icon-qobuz.png
-build_one com.qtide.QtideDeezer qtide-deezer${SUFFIX} "Qtide — Deezer" "Deezer: your own account, FLAC on a HiFi plan" "search,stream" "$DEEZER_OUT"  assets/icons/icon-deezer.png
-build_one com.qtide.QtidePool   qtide-pool${SUFFIX}   "Qtide — Pool"   "Your own Tidal and Qobuz through a Qtide server" "search,stream" "$POOL_OUT"  assets/icons/icon-pool.png
+build_one com.qtide.QtideTidal  qtide-tidal${SUFFIX}  "Qtide Tidal"  "Tidal: your own account, lossless and hi-res where it has it" "search,stream" "$TIDAL_OUT"  assets/icons/icon-tidal.png  1.5
+build_one com.qtide.QtideQobuz  qtide-qobuz${SUFFIX}  "Qtide Qobuz"  "Qobuz: your own account, FLAC up to 24-bit on a Studio plan" "search,stream" "$QOBUZ_OUT"  assets/icons/icon-qobuz.png  1.8
+build_one com.qtide.QtideDeezer qtide-deezer${SUFFIX} "Qtide Deezer" "Deezer: your own account, FLAC on a HiFi plan" "search,stream" "$DEEZER_OUT"  assets/icons/icon-deezer.png 1.6
+build_one com.qtide.QtidePool   qtide-pool${SUFFIX}   "Qtide Pool"   "Your own Tidal and Qobuz through a Qtide server" "search,stream" "$POOL_OUT"  assets/icons/icon-pool.png  1.0
 
-# the sign-in helper, next to the zips: a phone can open it straight from the chat, no site needed
+# the sign-in helpers, next to the zips: a phone can open them straight from the chat, no site needed
 cp docs/tidal.html build/tidal.html
-echo "3/3 done (build/tidal.html is the Tidal sign-in page)"
+cp docs/qobuz.html build/qobuz.html
+cp docs/deezer.html build/deezer.html
+echo "3/3 done (build/tidal.html, build/qobuz.html and build/deezer.html are the sign-in pages)"

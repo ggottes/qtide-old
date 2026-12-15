@@ -100,7 +100,7 @@ export default async function Page() {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Add this server in Mochy</h2>
-        <p className="muted">Qtide — Pool → add a server → paste this link:</p>
+        <p className="muted">Qtide Pool → add a server → paste this link:</p>
         <code>{origin || 'https://your-pool.vercel.app'}</code>
       </div>
 

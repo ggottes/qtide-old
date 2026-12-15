@@ -6,17 +6,22 @@ import com.mochyy.mochymusic.module.ModuleHost
 import com.mochyy.mochymusic.module.StreamFormat
 import java.net.URLEncoder
 import java.security.MessageDigest
-import java.util.Base64
 
 /**
  * Qobuz: an account token plus the app id and secret their own web player ships.
  *
- * A stream is a plain signed URL to a FLAC file, so there is nothing to stitch or decrypt; the
- * signature is the same md5 the web player makes (track id, format, timestamp, secret).
+ * The token comes from the sign-in page (which logs in on Qobuz's own page and trades the one-time
+ * code for a token) or from a paste; a stream is a plain signed URL to a FLAC file, so there is
+ * nothing to stitch or decrypt, and the signature is the same md5 the web player makes (track id,
+ * format, timestamp, secret).
  */
 internal object Qobuz {
 
     private const val API = "https://www.qobuz.com/api.json/0.2"
+
+    /** Qobuz's own web player app id and signing secret: fixed here, nothing is scraped */
+    const val APP_ID = "798273057"
+    private val SECRETS = listOf("abb21364945c0583309667d13ca3d93a")
 
     // Qobuz's own format ids: 27 is up to 24/192, 7 is 24/44.1-96, 6 is CD. A Studio master asked
     // for at 27 can come back at 7 (Qobuz negotiates down), and a track with no hi-res at all is
@@ -39,10 +44,6 @@ internal object Qobuz {
     /** the last answer's status, for the page when a call comes back empty */
     private var lastCode: Int? = null
 
-    private const val KEYS = "appKeys"
-    private const val KEYS_AT = "appKeysAt"
-    private const val KEY_TTL = 24L * 60 * 60 * 1000
-
     /** what went wrong the last time [login] came back empty, as a sentence for the module's page */
     var lastRefusal = ""
         private set
@@ -53,33 +54,13 @@ internal object Qobuz {
 
     /**
      * [userToken] from the account, [appId]/[appSecret] optional. Without a pair the app id and the
-     * secrets are read from the web player's own script, the way every downloader does it.
+     * signing secret are the fixed ones Qobuz's web player uses.
      */
     fun login(host: ModuleHost, userToken: String, appId: String, appSecret: String): Session? {
         lastRefusal = ""
         if (userToken.isBlank()) return null
-        var id = appId.trim()
-        var secrets = if (appSecret.isBlank()) emptyList() else listOf(appSecret.trim())
-
-        // the bundle is 9 MB and only changes when Qobuz ships a release, so it is fetched once a day
-        // and kept: a search on a fresh install used to drag it down before the first answer
-        if (id.isBlank() || secrets.isEmpty()) {
-            val cached = host.storage.get(KEYS)?.takeIf { it.isNotBlank() }?.split('\n')
-            val fetchedAt = host.storage.get(KEYS_AT)?.toLongOrNull() ?: 0L
-            val fresh = cached != null && cached.size > 2 && System.currentTimeMillis() - fetchedAt < KEY_TTL
-            val scraped = if (fresh) {
-                cached[0] to cached.drop(1).filter { it.isNotBlank() }
-            } else {
-                scrape(host)?.also { (found, foundSecrets) ->
-                    host.storage.set(KEYS, (listOf(found) + foundSecrets).joinToString("\n"))
-                    host.storage.set(KEYS_AT, "${System.currentTimeMillis()}")
-                }
-            }
-            // a stale copy is only used when the bundle can't be read right now
-            val keys = scraped ?: cached?.takeIf { it.size > 2 }?.let { it[0] to it.drop(1) } ?: return null
-            if (id.isBlank()) id = keys.first
-            if (secrets.isEmpty()) secrets = keys.second
-        }
+        val id = appId.trim().ifBlank { APP_ID }
+        val secrets = if (appSecret.isBlank()) SECRETS else listOf(appSecret.trim())
 
         val me = call(host, "user/get", mapOf("app_id" to id), userToken)
         if (me == null) {
@@ -92,32 +73,6 @@ internal object Qobuz {
         val who = Json.text(me, "display_name").orEmpty().ifBlank { Json.text(me, "login").orEmpty() }
             .ifBlank { Json.text(me, "email").orEmpty() }.ifBlank { null }
         return Session(userToken, id, secrets, Json.text(me, "country_code") ?: "US", who, plan)
-    }
-
-    /** the app id and candidate secrets out of play.qobuz.com's bundle, as the reference does */
-    private fun scrape(host: ModuleHost): Pair<String, List<String>>? {
-        val login = host.http(HttpRequest("https://play.qobuz.com/login"))
-        if (!login.ok) return null
-        val bundlePath = Regex("""<script src="(/resources/[^"]+bundle\.js)"></script>""")
-            .find(login.text)?.groupValues?.get(1) ?: return null
-        val bundle = host.http(HttpRequest("https://play.qobuz.com$bundlePath"))
-        if (!bundle.ok) return null
-
-        val appId = Regex("""production:\{api:\{appId:"(\d{9})"""").find(bundle.text)?.groupValues?.get(1) ?: return null
-        val seeds = Regex("""[a-z]\.initialSeed\("([\w=]+)",window\.utimezone\.([a-z]+)\)""")
-            .findAll(bundle.text).map { it.groupValues[1] to it.groupValues[2] }.toList()
-        val infos = Regex("""name:"\w+/([A-Za-z]+)",info:"([\w=]+)",extras:"([\w=]+)"""")
-            .findAll(bundle.text).associate { it.groupValues[1].lowercase() to (it.groupValues[2] to it.groupValues[3]) }
-        if (seeds.isEmpty()) return null
-
-        val secrets = seeds.mapNotNull { (seed, tz) ->
-            val info = infos[tz] ?: return@mapNotNull null
-            var raw = seed + info.first + info.second
-            raw = raw.dropLast(44)
-            raw += "=".repeat((4 - raw.length % 4) % 4)
-            runCatching { String(Base64.getDecoder().decode(raw), Charsets.UTF_8) }.getOrNull()
-        }
-        return appId to secrets
     }
 
     // ---- search ---------------------------------------------------------------------------

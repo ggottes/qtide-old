@@ -1,34 +1,34 @@
 package com.qtide
 
-import com.mochyy.mochymusic.module.ModuleHost
-
 /**
- * The parts of signing in that all three modules share: what the sign-in browser sends back, and
- * who is signed in once a token or a cookie is on its way.
- *
- * Mochy opens the module's [com.mochyy.mochymusic.module.SignInSpec] page in its own web view and
- * hands every request header the service's page sends to `onSignInHeader`. Tidal needs no header
- * (its refresh token comes from a device login), Qobuz's token is one header, and Deezer's ARL is a
- * cookie the app never forwards, so its page is only a shortcut to the site.
+ * The one channel a sign-in page has back to its module: Mochy's sign-in browser hands the request
+ * headers its own pages make (and calls they make to `MochyCapture.onHeader`) to
+ * [com.mochyy.mochymusic.module.MochyModule.onSignInHeader].
  */
 internal object SignIn {
 
-    /** the Qobuz user token the web player sends on its own api calls */
-    private const val QOBUZ_TOKEN = "x-user-auth-token"
-    private const val QOBUZ_APP = "x-app-id"
-
-    /**
-     * Qobuz: the browser's token fills the same storage slot the text field writes, so the page
-     * shows it and `login()` picks it up unchanged.
-     *
-     * @return true once a token is stored, which is what closes mochy's sign-in sheet
-     */
-    fun qobuz(host: ModuleHost, name: String, value: String): Boolean {
+    /** a token the page sent as `authorization: Bearer …`, or null for another header */
+    fun bearer(name: String, value: String): String? {
+        if (!name.equals("authorization", ignoreCase = true)) return null
         val trimmed = value.trim()
-        when (name.trim().lowercase()) {
-            QOBUZ_TOKEN -> if (trimmed.length >= 20) host.storage.set("userToken", trimmed)
-            QOBUZ_APP -> if (trimmed.isNotEmpty()) host.storage.set("appPair", "$trimmed:")
-        }
-        return !host.storage.get("userToken").isNullOrBlank()
+        if (!trimmed.startsWith("Bearer", ignoreCase = true)) return null
+        return trimmed.substring("Bearer".length).trim().takeIf { it.isNotEmpty() }
+    }
+
+    /** an email and password a page sent as `authorization: Basic base64(email:password)`, or null */
+    fun basic(name: String, value: String): Pair<String, String>? {
+        if (!name.equals("authorization", ignoreCase = true)) return null
+        val trimmed = value.trim()
+        if (!trimmed.startsWith("Basic", ignoreCase = true)) return null
+        val encoded = trimmed.substring("Basic".length).trim()
+        val decoded = runCatching {
+            String(java.util.Base64.getDecoder().decode(encoded), Charsets.UTF_8)
+        }.getOrNull() ?: return null
+        val colon = decoded.indexOf(':')
+        if (colon <= 0) return null
+        val email = decoded.substring(0, colon).trim()
+        val password = decoded.substring(colon + 1)
+        if (email.isEmpty() || password.isEmpty()) return null
+        return email to password
     }
 }
