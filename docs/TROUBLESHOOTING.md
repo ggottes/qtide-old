@@ -6,7 +6,8 @@
 | *"It has to be signed with the same key as your Mochy."* | wrong key for your build | debug Mochy → `qtide-<service>-debug.mochyymodule.zip`; release Mochy → `qtide-<service>.mochyymodule.zip` |
 | *"That file isn't a module."* | the zip of the service you want has no `manifest.json` at its root | take the built zip, not the sources |
 | Account step red | the token is wrong or expired | sign in again from the module's page, or paste a fresh token |
-| Deezer **Sign in** stays open and says *"Still here?"* | Deezer refused the email or password (or the login form wasn't filled in) | type the Deezer email and password again; if it still fails, paste an `arl` from a desktop browser into the field |
+| Deezer toast says *"didn't take that sign-in. Deezer said: authenticate user failed"* | Deezer refused the email or password | type them again; if it still fails, paste an `arl` from a desktop browser into the field |
+| Deezer **Sign in** stays open and says *"Mochy didn't take the sign-in"* | the installed Qtide Deezer zip is older than 1.7 and doesn't handle the form | install `build/qtide-deezer-debug.mochyymodule.zip` (version 1.7) and try again |
 | *Find the song* red, saying *"open link.tidal.com and approve code …"* | Tidal isn't signed in yet | tap **Sign in**, log in, type the code, then play again |
 | *Find the song* red | the recording isn't on that service in your country | check the spelling, or turn on another service |
 | *Stream* red, Deezer | the account can't be given a full file (Free plan, no FLAC, region) | the line names the call that refused; Deezer Free has no streaming at all |

@@ -33,7 +33,8 @@ pair you have can go in `appId:secret`.
 Tap **Sign in**; a Qtide page asks for your Deezer email and password. It hands them to the module,
 which signs in through Deezer's own `connect.deezer.com` endpoints and saves the `arl` key the
 account gets, so Mochy closes the sheet with the account in. The password is only sent to Deezer's
-sign-in call and is not stored.
+sign-in call and is not stored. If Deezer turns the login down, the sheet closes and Mochy's toast
+says why (for example *Deezer said: authenticate user failed* for a wrong password).
 
 An `arl` from a computer still works: deezer.com → developer tools → Application → Cookies → copy
 the `arl` value (about 190 characters) into the **Deezer ARL** field.

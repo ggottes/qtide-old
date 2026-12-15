@@ -35,7 +35,7 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
     override val info = ModuleInfo(
         id = "qtide-deezer",
         name = "Qtide Deezer",
-        version = "1.6",
+        version = "1.7",
         description = "Deezer: your own account, FLAC on a HiFi plan",
         sourceUrl = "https://github.com/ggottes/qtide",
         author = "geisselgottes",
@@ -82,17 +82,28 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
             host.storage.set("who", null)
             host.storage.set("plan", null)
             host.storage.set("arl", fresh)
+            host.storage.set("signin_error", null)
         }
     }
 
-    /** the sign-in page's email and password: exchange them for the account's arl on Deezer */
+    /**
+     * The sign-in page's email and password: exchange them for the account's arl on Deezer.
+     *
+     * Always true for a real Basic attempt (even a refused one): Mochy then closes the sheet and
+     * shows [verifyAccount]'s answer as a toast, which is the only way the reason reaches the user.
+     */
     override fun onSignInHeader(name: String, value: String, url: String): Boolean {
         val (email, password) = SignIn.basic(name, value) ?: return false
-        val arl = runCatching { Deezer.login(host, email, password) }.getOrNull()
+        val attempt = runCatching { Deezer.login(host, email, password) }
+        val arl = attempt.getOrNull()
         if (arl.isNullOrBlank()) {
-            runCatching { host.log("Deezer sign-in failed: ${Deezer.lastReason}") }
-            return false
+            val reason = attempt.exceptionOrNull()?.let { it.message?.takeIf(String::isNotBlank) ?: it.javaClass.simpleName }
+                ?: Deezer.lastReason.ifBlank { "Deezer refused the sign-in" }
+            host.storage.set("signin_error", reason)
+            runCatching { host.log("Deezer sign-in failed: $reason") }
+            return true
         }
+        host.storage.set("signin_error", null)
         Deezer.reset()
         host.storage.set("arl", arl)
         host.storage.set("who", null)
@@ -120,6 +131,12 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
 
     /** asks Deezer which account the cookie is for; the anonymous answer counts as signed out */
     override suspend fun verifyAccount(): AccountState {
+        // a sign-in attempt that failed leaves its reason here for the one verify that follows it
+        val failure = host.storage.get("signin_error")
+        if (!failure.isNullOrBlank()) {
+            host.storage.set("signin_error", null)
+            return AccountState.Expired(failure)
+        }
         val arl = arl()
         if (arl.isNullOrBlank()) return AccountState.SignedOut
         // the plan is the useful part: Free answers user 0, which is the whole Deezer problem in one line
@@ -131,7 +148,7 @@ class QtideDeezer : SourceModule, ModuleFields, ModuleArt {
     }
 
     override fun signOut() {
-        listOf("arl", "who", "plan").forEach { host.storage.set(it, null) }
+        listOf("arl", "who", "plan", "signin_error").forEach { host.storage.set(it, null) }
         Deezer.reset()
     }
 
