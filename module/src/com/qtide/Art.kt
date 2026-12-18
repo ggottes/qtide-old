@@ -11,7 +11,7 @@ package com.qtide
  */
 internal object Art {
 
-    private const val BASE = "https://cdn.jsdelivr.net/gh/ggottes/qtide@main/assets"
+    private const val BASE = "https://cdn.jsdelivr.net/gh/ggottes/qtide-old@main/assets"
 
     /** the wide banner over every Qtide page: the wordmark, right of centre */
     const val BANNER = "$BASE/banner/banner.png"
